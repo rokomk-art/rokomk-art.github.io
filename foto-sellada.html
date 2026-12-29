@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Foto sellada</title>
+<meta name="claude:search" content="Cámara que imprime la hora, la ubicación disponible y una nota sobre una foto, lista para guardar o compartir.">
+<style>
+:root{--bg:#e9eef0;--card:#fff;--ink:#14272e;--mute:#546a72;--acc:#0b6e69;--on:#fff;--stamp:#ffc53d;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a1f;--card:#17272d;--ink:#e7f0f2;--mute:#9fb4bb;--acc:#4cc4bc;--on:#062220;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:480px;margin:auto}
+h1{font-size:1.6rem;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--mute)}
+video,canvas{display:block;width:100%;border-radius:8px;background:#000;border-bottom:6px solid var(--stamp)}
+video{min-height:240px}
+textarea{width:100%;padding:12px;margin-top:12px;border:1px solid var(--mute);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button,a.b{display:block;width:100%;margin-top:10px;padding:14px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font:600 1rem system-ui,sans-serif;text-align:center;text-decoration:none}
+.sec{background:var(--card);color:var(--ink)}
+button:disabled{opacity:.5}
+[hidden]{display:none!important}
+#estado{margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Foto sellada</h1>
+<p>La hora y el lugar (si está disponible) quedan impresos en la imagen.</p>
+<video id="v" autoplay playsinline muted></video>
+<input id="archivo" type="file" accept="image/*" capture="environment" hidden>
+<canvas id="c" hidden></canvas>
+<textarea id="nota" rows="2" maxlength="200" placeholder="Escribe una nota (opcional)"></textarea>
+<button id="iniciar">Activar cámara y ubicación</button>
+<button id="tomar" hidden disabled>Tomar foto</button>
+<div id="final" hidden>
+<button id="compartir">Compartir foto</button>
+<button id="guardar" class="sec">Guardar en el teléfono</button>
+<a id="mapa" class="b sec" target="_blank" rel="noopener">Ver en Google Maps</a>
+<button id="otra" class="sec">Tomar otra foto</button>
+</div>
+<p id="estado" role="status"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const v=$('v'),c=$('c'),nota=$('nota'),estado=$('estado');
+let pos=null,watch=null,foto=null,datos=null,sinGps=false,conArchivo=false,descargas=null;
+if(window.claude)window.claude.use('downloads').then(d=>descargas=d);
+const decir=t=>estado.textContent=t;
+const listo=()=>$('tomar').disabled=!((pos||sinGps)&&(conArchivo||v.videoWidth));
+const fallaGps=()=>{pos=null;sinGps=true;listo();if(!foto)decir('Ubicación no disponible aquí. La foto se sellará sin lugar.')};
+
+$('iniciar').onclick=async()=>{
+  try{
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});
+  }catch(e){conArchivo=true;v.hidden=true}
+  $('iniciar').hidden=true;$('tomar').hidden=false;
+  decir('Buscando tu ubicación…');
+  listo();if(!navigator.geolocation)fallaGps();
+  if(watch===null&&navigator.geolocation){
+    watch=navigator.geolocation.watchPosition(p=>{
+      pos=p;sinGps=false;listo();
+      if(!foto)decir('Ubicación lista (precisión ±'+Math.round(p.coords.accuracy)+' m).');
+    },fallaGps,
+    {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+  }
+};
+v.onloadedmetadata=listo;
+
+function lineas(ctx,texto,max){
+  const out=[];let l='';
+  for(const ch of texto.replace(/\s+/g,' ').trim()){
+    if(ctx.measureText(l+ch).width>max){
+      const i=l.lastIndexOf(' ');
+      if(i>0){out.push(l.slice(0,i));l=l.slice(i+1)}else{out.push(l);l=''}
+    }
+    l+=ch;
+  }
+  if(l)out.push(l);
+  return out;
+}
+
+function dibujar(){
+  const w=datos.img.width,h=datos.img.height;
+  const s=Math.max(14,Math.round(Math.min(w,h)/32)),m=s;
+  const x=c.getContext('2d');
+  x.font=s+'px system-ui,sans-serif';
+  const t=[datos.hora,datos.coords,...lineas(x,nota.value,w-2*m)];
+  const alto=t.length*s*1.35+2*m;
+  c.width=w;c.height=h+alto;
+  x.drawImage(datos.img,0,0);
+  x.fillStyle='#14272e';x.fillRect(0,h,w,alto);
+  x.font=s+'px system-ui,sans-serif';x.textBaseline='top';
+  t.forEach((l,i)=>{x.fillStyle=i<2?'#ffc53d':'#fff';x.fillText(l,m,h+m+i*s*1.35,w-2*m)});
+  foto=null;$('compartir').disabled=$('guardar').disabled=true;
+  c.toBlob(b=>{foto=new File([b],datos.nombre,{type:'image/jpeg'});$('compartir').disabled=$('guardar').disabled=false},'image/jpeg',.9);
+}
+
+function sellar(fuente,w,h){
+  if(pos&&Date.now()-pos.timestamp>120000){decir('La ubicación es antigua. Espera un momento y toca de nuevo.');return}
+  const ahora=new Date(),img=document.createElement('canvas');
+  const k=Math.min(1,1920/Math.max(w,h));
+  img.width=w*k;img.height=h*k;
+  img.getContext('2d').drawImage(fuente,0,0,img.width,img.height);
+  const {latitude:la,longitude:lo,accuracy:a}=pos?pos.coords:{};
+  datos={img,
+    hora:ahora.toLocaleString('es',{dateStyle:'medium',timeStyle:'medium'})+' '+(Intl.DateTimeFormat().resolvedOptions().timeZone||''),
+    coords:pos?la.toFixed(6)+', '+lo.toFixed(6)+' (±'+Math.round(a)+' m)':'Ubicación no disponible',
+    url:pos?'https://www.google.com/maps?q='+la+','+lo:'',
+    nombre:'foto-'+ahora.getTime()+'.jpg'};
+  $('mapa').hidden=!pos;if(pos)$('mapa').href=datos.url;
+  v.hidden=$('tomar').hidden=true;c.hidden=$('final').hidden=false;
+  dibujar();decir('Foto sellada. Puedes editar la nota antes de compartir.');
+};
+$('tomar').onclick=()=>{
+  if(conArchivo)$('archivo').click();else sellar(v,v.videoWidth,v.videoHeight);
+};
+$('archivo').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f)return;
+  if(Date.now()-f.lastModified>120000){decir('Esa imagen no es reciente. Toma una foto nueva con la cámara.');return}
+  try{const i=await createImageBitmap(f);sellar(i,i.width,i.height)}catch(x){decir('No se pudo leer la foto. Intenta de nuevo.')}
+};
+nota.oninput=()=>{if(datos&&!c.hidden)dibujar()};
+
+async function guardar(){
+  if(window.claude){
+    if(!descargas){decir('Aquí no se puede guardar la foto. Haz una captura de pantalla.');return}
+    try{await descargas.save({filename:foto.name,data:foto})}catch(e){decir('La foto no se guardó.')}
+    return;
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(foto);a.download=foto.name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('guardar').onclick=guardar;
+$('compartir').onclick=async()=>{
+  const d={files:[foto],text:[nota.value.trim(),datos.hora,datos.url].filter(Boolean).join('\n')};
+  if(navigator.canShare&&navigator.canShare(d)){
+    try{await navigator.share(d)}catch(e){if(e.name!=='AbortError')decir('No se pudo compartir. Guarda la foto y envíala desde tu galería.')}
+  }else{decir('Aquí no se puede compartir. Guarda la foto y envíala desde tu galería.')}
+};
+$('otra').onclick=()=>{
+  datos=foto=null;nota.value='';
+  $('tomar').hidden=false;v.hidden=conArchivo;c.hidden=$('final').hidden=true;
+  if(!conArchivo)v.play();decir('Lista para otra foto.');
+};
+</script>
+</body>
+</html>
