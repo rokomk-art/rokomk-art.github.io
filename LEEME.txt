@@ -1,20 +1,40 @@
-FOTO SELLADA 2.7 — prueba de hora y sello externo
-Sube los cinco archivos foto-sellada-v27* a tu repositorio GitHub Pages. Para probar las funciones basta el HTML; para instalar y usar el modo offline, sube también los demás archivos. La nueva URL será https://rokomk-art.github.io/foto-sellada-v27.html. No reemplaces las versiones anteriores.
-La aplicación compara el reloj del dispositivo con la API TimeAPI.io de UTC (solo consulta de zona UTC, sin imagen ni coordenadas). La estimación considera el tiempo de ida y vuelta y una antigüedad máxima de 2 minutos; NO es una hora certificada y no prueba el momento real de la captura. La comparación se imprime y firma en el comprobante. Si no hay una hora de red utilizable, la foto lo indica.
-El botón Solicitar sello externo genera una solicitud RFC 3161 (SHA-256 del comprobante firmado y nonce aleatorio) e intenta contactar FreeTSA. No envía la foto. Si falla la conexión/CORS, se descarga una solicitud TSQ y el registro permanece SIN certificado. No se verificó la conexión real de FreeTSA desde GitHub Pages.
-Alternativa: selecciona Adjuntar sello obtenido externamente, descarga comprobante.json y usa el servicio oficial de firma en línea de FreeTSA para sellar ese archivo; descarga su TSQ y TSR y adjúntalos. No selecciones el JPG al hacer este paso.
-El ZIP incluirá el JPG, comprobante.json y, si se adjuntó, solicitud.tsq y sello.tsr. La app valida la firma del dispositivo y coincidencia de impronta/nonce del sello, pero NO valida la firma CMS ni la cadena de certificados TSA. El supervisor debe extraer los archivos y usar OpenSSL con los certificados oficiales de la autoridad descargados por un canal de confianza:
-https://freetsa.org/files/cacert.pem
-https://freetsa.org/files/tsa.crt
-openssl ts -verify -in sello.tsr -queryfile solicitud.tsq -CAfile cacert.pem -untrusted tsa.crt
-openssl ts -verify -in sello.tsr -data comprobante.json -CAfile cacert.pem -untrusted tsa.crt
-openssl ts -reply -in sello.tsr -text
-No confíes en certificados proporcionados por el remitente. Si la verificación falla, el sello no se considera válido. Un sello válido demuestra existencia del comprobante a más tardar al momento certificado, no la autenticidad de la escena, del GPS, de la persona, ni la hora exacta de captura. El historial y clave se mantienen en el mismo navegador y dominio.
+FOTO SELLADA 3.0 — PILOTO UAS
+30 de diciembre de 2026
 
-La versión 2.7 agrega datos del equipo al sello, historial, CSV, mensaje compartido y comprobante firmado. Modelo y sistema son reportados por el navegador si están disponibles. Se eliminó el campo de alias interno en la versión 2.7. Las fotos y comprobantes anteriores no cambian. No se obtiene IMEI ni número de serie y no es una atestación de hardware. En archivos elegidos se identifica el equipo de sellado, no aquel que tomó la foto original. Para identificar con mayor seguridad al emisor, registra previamente la huella pública de su clave con el supervisor. La solicitud de sellado de tiempo externa permanece como en la versión 2.3; el servidor intermediario todavía no está configurado.
+PUBLICACIÓN
+1. Descomprime el ZIP en Descargas.
+2. Sube los 5 archivos foto-sellada-v30.* y foto-sellada-v30-*.png/js/webmanifest
+   al directorio raíz del repositorio rokomk-art.github.io. No hace falta subir este LEEME.
+3. Abre https://rokomk-art.github.io/foto-sellada-v30.html
+4. No borres ni reemplaces los archivos de la versión 2.7.
 
-La interfaz y el sello usan azul marino, blanco y dorado, inspirados en los colores indicados por el usuario. No se afirma que sean los códigos oficiales de la universidad.
+PRUEBA INICIAL, SOLO DATOS FICTICIOS
+- Inicia sesión con la cuenta coordinador ya configurada en Supabase.
+- Captura una foto de prueba, guárdala y sincroniza manualmente por Wi-Fi.
+- Comprueba el historial central, descarga el ZIP y verifica su firma.
+- Captura un video de 5 a 10 segundos con audio apagado. Guárdalo y repite.
+- Prueba modo avión tras iniciar sesión: captura y guarda, vuelve a Wi-Fi y sincroniza.
+- Antes de ampliar el piloto, crea una cuenta vigilante y comprueba que no pueda
+  leer archivos ajenos, modificar registros ni borrar evidencia central.
+- No utilices imágenes reales de trabajadores o actividades universitarias hasta
+  validar accesos, conservación, permisos institucionales y respaldo.
 
-La versión 2.7 imprime un sello semitransparente sobre la foto, sin añadir una franja externa. Incluye los emblemas proporcionados de Águilante y Dirección de Personal, embebidos directamente en el HTML para que no requieran descargar imágenes externas. La ubicación por defecto es inferior izquierda; se puede cambiar a cualquiera de las cuatro esquinas antes de guardar. El sello contiene todos los datos del registro, y la fotografía final queda firmada como en las versiones previas. No se alteran las fotografías anteriores. La superposición ocupa parte de la escena, así que elige la esquina que no tape una evidencia importante.
-
-La versión 2.7 amplia ambos emblemas, resalta en negrita el responsable y la nota, y utiliza el escudo Águilante junto al título y como icono instalable.
+ACLARACIONES
+- No se incluye contraseña ni clave secreta; solo URL y clave publicable de Supabase.
+- Las credenciales de sesión se guardan localmente en el navegador para operar sin conexión.
+  Utiliza equipos personales/operativos autorizados y cierra sesión cuando compartas equipo.
+  Para uso institucional conviene un dominio de origen dedicado y controles adicionales.
+- La subida automática solo ocurre mientras la página está abierta; en modo Wi-Fi,
+  si el navegador no identifica la red, usa sincronización manual.
+- El tamaño de foto se reduce antes de firmar; el video intenta 480p / 20 fps y
+  aproximadamente 850 kbps visuales, hasta 30 segundos. Los tamaños reales varían.
+- Las fotos y videos se almacenan como ZIP firmado más miniatura. El registro
+  central puede existir antes de completar la subida; la app reintenta sin sobrescribir.
+- Un sello de tiempo externo agregado después de subir no cambia el ZIP central.
+- Firma/hash verifican integridad, no autenticidad de la escena, GPS, reloj ni identidad
+  de la persona. El registro del servidor indica la hora de inserción, no la de captura.
+- La versión 2.7 conserva su historial intacto, separado de la 3.0.
+- Se verificó sintaxis, identificadores HTML, generación/validación de comprobantes
+  de foto/video y detección de alteración, compatibilidad de firma v1 con verificador v3.
+  La prueba en navegador no pudo iniciarse (ejecutable no disponible),
+  y NO se ha probado el acceso remoto real ni la cámara en teléfono. Piloto no productivo.
