@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.rokomk_art.fotosellada",
+        "sha256_cert_fingerprints": ["B5:E5:C3:3E:56:F9:41:0F:55:B6:56:B8:82:67:66:D2:87:80:E7:B5:0F:D4:9D:AD:D2:B9:17:F2:EC:71:E2:4A"]
+      }
+    }]
